@@ -1,0 +1,78 @@
+package com.wearports.ai.net
+
+import com.wearports.ai.core.Conversation
+import com.wearports.ai.core.Feature
+import com.wearports.ai.core.KeyVault
+import com.wearports.ai.core.ModelSlot
+import com.wearports.ai.core.Prefs
+import com.wearports.ai.core.Provider
+import kotlinx.coroutines.flow.Flow
+
+class MissingKeyException(val provider: Provider) : Exception("Configure a chave do ${provider.label}")
+
+/** Single entry point the UI talks to. Picks backend, key and model per provider. */
+class AiService(private val vault: KeyVault, private val prefs: Prefs) {
+
+    private fun key(p: Provider) = vault.get(p) ?: throw MissingKeyException(p)
+    private fun model(p: Provider, s: ModelSlot) = prefs.model(p, s) ?: throw ApiException(0, "${p.label} não oferece ${s.label} pela API")
+
+    private fun responses(p: Provider) = when (p) {
+        Provider.OPENAI -> ResponsesBackend(key(p), "https://api.openai.com/v1/responses", perplexity = false)
+        Provider.PERPLEXITY -> ResponsesBackend(key(p), "https://api.perplexity.ai/v1/agent", perplexity = true)
+        Provider.GEMINI -> error("gemini uses GeminiBackend")
+    }
+
+    fun chat(p: Provider, conv: Conversation): Flow<ChatEvent> {
+        val s = prefs.state.value
+        val o = ChatOptions(
+            model = model(p, ModelSlot.CHAT),
+            system = if (s.conciseAnswers) Prefs.WATCH_SYSTEM_PROMPT else null,
+            webSearch = s.webSearch && prefs.isEnabled(p, Feature.WEB_SEARCH),
+        )
+        return when (p) {
+            Provider.GEMINI -> GeminiBackend(key(p)).chat(conv.messages.last { it.role == "user" }, conv.remoteId, o)
+            else -> responses(p).chat(conv.messages, o)
+        }
+    }
+
+    /** Speech-to-text with whichever key is available: OpenAI first (best STT), then Gemini. */
+    suspend fun transcribe(wav: ByteArray, prefer: Provider): String {
+        val order = listOf(prefer, Provider.OPENAI, Provider.GEMINI).distinct().filter { vault.has(it) && it != Provider.PERPLEXITY }
+        val p = order.firstOrNull() ?: throw NoTranscriberException()
+        return when (p) {
+            Provider.OPENAI -> responses(p).transcribe(wav, model(p, ModelSlot.TRANSCRIBE))
+            else -> GeminiBackend(key(p)).transcribe(wav, model(p, ModelSlot.TRANSCRIBE))
+        }
+    }
+
+    fun canTranscribeInCloud() = vault.has(Provider.OPENAI) || vault.has(Provider.GEMINI)
+
+    suspend fun image(p: Provider, prompt: String): ByteArray = when (p) {
+        Provider.GEMINI -> GeminiBackend(key(p)).image(prompt, model(p, ModelSlot.IMAGE))
+        Provider.OPENAI -> responses(p).image(prompt, model(p, ModelSlot.IMAGE))
+        Provider.PERPLEXITY -> throw ApiException(0, "Perplexity não gera imagens pela API")
+    }
+
+    suspend fun video(p: Provider, prompt: String): ByteArray = when (p) {
+        Provider.GEMINI -> GeminiBackend(key(p)).video(prompt, model(p, ModelSlot.VIDEO))
+        else -> throw ApiException(0, "${p.label} não gera vídeos pela API")
+    }
+
+    suspend fun startResearch(p: Provider, prompt: String): String {
+        val sys = "Produza um relatório de pesquisa completo e bem estruturado em markdown, no idioma da pergunta, citando as fontes."
+        return when (p) {
+            Provider.GEMINI -> GeminiBackend(key(p)).startResearch(prompt, model(p, ModelSlot.RESEARCH))
+            else -> responses(p).startResearch(prompt, model(p, ModelSlot.RESEARCH), sys)
+        }
+    }
+
+    suspend fun pollResearch(p: Provider, id: String): RemoteJob = when (p) {
+        Provider.GEMINI -> GeminiBackend(key(p)).poll(id)
+        else -> responses(p).poll(id)
+    }
+
+    fun liveKey(p: Provider) = key(p)
+    fun liveModel(p: Provider) = model(p, ModelSlot.LIVE)
+}
+
+class NoTranscriberException : Exception("Sem chave para transcrever áudio")

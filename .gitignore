@@ -1,5 +1,6 @@
 *.iml
-.gradle
+.gradle/
+.kotlin/
 local.properties
 .idea/
 .DS_Store
@@ -9,5 +10,5 @@ captures/
 .cxx
 *.apk
 output.json
-app/build/
 build_log.txt
+.shots/

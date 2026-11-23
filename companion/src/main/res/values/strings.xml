@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">AI Wear</string>
+    <!-- Lets the watch find this app over the Wear Data Layer. -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>wearai_companion</item>
+    </string-array>
+</resources>
