@@ -23,7 +23,12 @@ class KeyVault(context: Context) {
     /** Which providers currently have a key. Never exposes the key itself. */
     val configured: StateFlow<Set<Provider>> = _configured
 
-    fun get(p: Provider): String? = prefs.getString(p.id, null)?.let { runCatching { decrypt(it) }.getOrNull() }
+    /** Demo mode: every provider looks configured and the service answers with mock data. */
+    @Volatile var demo = false
+        set(v) { field = v; _configured.value = load() }
+
+    fun get(p: Provider): String? =
+        if (demo) DEMO_KEY else prefs.getString(p.id, null)?.let { runCatching { decrypt(it) }.getOrNull() }
 
     fun has(p: Provider) = p in _configured.value
 
@@ -40,7 +45,7 @@ class KeyVault(context: Context) {
         if (k.length <= 8) "••••" else k.take(3) + "…" + k.takeLast(4)
     }
 
-    private fun load() = Provider.entries.filter { prefs.contains(it.id) }.toSet()
+    private fun load() = if (demo) Provider.entries.toSet() else Provider.entries.filter { prefs.contains(it.id) }.toSet()
 
     private fun secretKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -68,5 +73,8 @@ class KeyVault(context: Context) {
         return String(c.doFinal(raw, 12, raw.size - 12))
     }
 
-    companion object { private const val ALIAS = "wearai_api_keys" }
+    companion object {
+        private const val ALIAS = "wearai_api_keys"
+        const val DEMO_KEY = "demo-key-0000"
+    }
 }

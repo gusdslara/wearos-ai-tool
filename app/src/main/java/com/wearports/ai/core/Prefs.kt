@@ -13,6 +13,7 @@ data class AppSettings(
     val allowBargeIn: Boolean = false,
     val hiddenFeatures: Set<String> = emptySet(),
     val lastProvider: String = Provider.GEMINI.id,
+    val demoMode: Boolean = false,
 )
 
 class Prefs(context: Context) {
@@ -30,6 +31,7 @@ class Prefs(context: Context) {
             .putBoolean("bargein", next.allowBargeIn)
             .putStringSet("hidden", next.hiddenFeatures)
             .putString("last", next.lastProvider)
+            .putBoolean("demo", next.demoMode)
             .apply()
         _state.value = next
     }
@@ -61,6 +63,7 @@ class Prefs(context: Context) {
         allowBargeIn = sp.getBoolean("bargein", false),
         hiddenFeatures = sp.getStringSet("hidden", emptySet())!!.toSet(),
         lastProvider = sp.getString("last", Provider.GEMINI.id)!!,
+        demoMode = sp.getBoolean("demo", false),
     )
 
     companion object {

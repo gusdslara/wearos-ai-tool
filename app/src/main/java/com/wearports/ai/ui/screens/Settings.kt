@@ -88,6 +88,7 @@ fun SettingsScreen(nav: NavController) {
             action(spec, "Recursos do ${p.label}", leading = { ProviderLogo(p, 20.dp) }) { nav.navigate(Routes.features(p)) }
         }
         action(spec, "Modelos", Lucide.Zap, "Trocar o modelo de cada função") { nav.navigate("models") }
+        toggle(spec, "Modo demonstração", s.demoMode, "Dados fictícios, sem rede. Para mostrar o app") { v -> AiApp.instance.setDemo(v) }
         action(spec, "Guia completo", Lucide.Info, "Abre a documentação no celular") { scope.launch { openOnPhone(ctx, DOCS_URL) } }
         note(spec, "AI Wear ${BuildConfigInfo.version(ctx)}")
     }

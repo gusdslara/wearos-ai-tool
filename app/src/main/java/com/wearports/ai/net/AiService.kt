@@ -1,6 +1,7 @@
 package com.wearports.ai.net
 
 import com.wearports.ai.core.Conversation
+import com.wearports.ai.core.Demo
 import com.wearports.ai.core.Feature
 import com.wearports.ai.core.KeyVault
 import com.wearports.ai.core.ModelSlot
@@ -23,6 +24,7 @@ class AiService(private val vault: KeyVault, private val prefs: Prefs) {
     }
 
     fun chat(p: Provider, conv: Conversation): Flow<ChatEvent> {
+        if (vault.demo) return Demo.chat(p, conv.messages.last().text)
         val s = prefs.state.value
         val o = ChatOptions(
             model = model(p, ModelSlot.CHAT),
@@ -37,6 +39,7 @@ class AiService(private val vault: KeyVault, private val prefs: Prefs) {
 
     /** Speech-to-text with whichever key is available: OpenAI first (best STT), then Gemini. */
     suspend fun transcribe(wav: ByteArray, prefer: Provider): String {
+        if (vault.demo) return Demo.transcribe()
         val order = listOf(prefer, Provider.OPENAI, Provider.GEMINI).distinct().filter { vault.has(it) && it != Provider.PERPLEXITY }
         val p = order.firstOrNull() ?: throw NoTranscriberException()
         return when (p) {
@@ -45,20 +48,21 @@ class AiService(private val vault: KeyVault, private val prefs: Prefs) {
         }
     }
 
-    fun canTranscribeInCloud() = vault.has(Provider.OPENAI) || vault.has(Provider.GEMINI)
+    fun canTranscribeInCloud() = vault.demo || vault.has(Provider.OPENAI) || vault.has(Provider.GEMINI)
 
-    suspend fun image(p: Provider, prompt: String): ByteArray = when (p) {
+    suspend fun image(p: Provider, prompt: String): ByteArray = if (vault.demo) Demo.image(prompt) else when (p) {
         Provider.GEMINI -> GeminiBackend(key(p)).image(prompt, model(p, ModelSlot.IMAGE))
         Provider.OPENAI -> responses(p).image(prompt, model(p, ModelSlot.IMAGE))
         Provider.PERPLEXITY -> throw ApiException(0, "Perplexity não gera imagens pela API")
     }
 
-    suspend fun video(p: Provider, prompt: String): ByteArray = when (p) {
+    suspend fun video(p: Provider, prompt: String): ByteArray = if (vault.demo) throw ApiException(0, "Vídeo não é simulado no modo demonstração") else when (p) {
         Provider.GEMINI -> GeminiBackend(key(p)).video(prompt, model(p, ModelSlot.VIDEO))
         else -> throw ApiException(0, "${p.label} não gera vídeos pela API")
     }
 
     suspend fun startResearch(p: Provider, prompt: String): String {
+        if (vault.demo) return "demo"
         val sys = "Produza um relatório de pesquisa completo e bem estruturado em markdown, no idioma da pergunta, citando as fontes."
         return when (p) {
             Provider.GEMINI -> GeminiBackend(key(p)).startResearch(prompt, model(p, ModelSlot.RESEARCH))
@@ -66,12 +70,13 @@ class AiService(private val vault: KeyVault, private val prefs: Prefs) {
         }
     }
 
-    suspend fun pollResearch(p: Provider, id: String): RemoteJob = when (p) {
+    suspend fun pollResearch(p: Provider, id: String): RemoteJob = if (vault.demo) Demo.research() else when (p) {
         Provider.GEMINI -> GeminiBackend(key(p)).poll(id)
         else -> responses(p).poll(id)
     }
 
     fun liveKey(p: Provider) = key(p)
+    val isDemo get() = vault.demo
     fun liveModel(p: Provider) = model(p, ModelSlot.LIVE)
 }
 

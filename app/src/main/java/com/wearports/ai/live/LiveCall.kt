@@ -69,6 +69,7 @@ class LiveCall(
     @Volatile private var ready = false
 
     fun start() {
+        if (key == com.wearports.ai.core.KeyVault.DEMO_KEY) { simulate(); return }
         player = PcmPlayer(24_000)
         val req = when (provider) {
             Provider.GEMINI -> Request.Builder()
@@ -81,6 +82,33 @@ class LiveCall(
             else -> error("${provider.label} não tem voz em tempo real")
         }
         ws = Net.http.newWebSocket(req, listener)
+    }
+
+    /** Demo mode: a scripted call with a fake voice level, so the screen can be shown without a network. */
+    private fun simulate() {
+        micJob = scope.launch {
+            val script = listOf(
+                true to "Me lembra o que tenho que comprar no mercado?",
+                false to "Claro! Pão, ovos, espinafre e café. Quer que eu monte uma receita com isso?",
+                true to "Sim, algo rápido pro jantar.",
+                false to "Faça uma omelete de espinafre: leva dez minutos e usa tudo da lista.",
+            )
+            kotlinx.coroutines.delay(900)
+            var i = 0
+            while (isActive) {
+                val (user, text) = script[i % script.size]
+                _state.value = if (user) LiveState.LISTENING else LiveState.SPEAKING
+                for (w in text.split(" ")) {
+                    _level.value = if (user) (0.35f + kotlin.random.Random.nextFloat() * 0.6f) else 0f
+                    appendLine(user, if (openUser || openModel) " $w" else w)
+                    kotlinx.coroutines.delay(if (user) 260 else 200)
+                }
+                _level.value = 0f
+                closeTurn()
+                if (user) { _state.value = LiveState.THINKING; kotlinx.coroutines.delay(900) } else kotlinx.coroutines.delay(1600)
+                i++
+            }
+        }
     }
 
     fun end() {

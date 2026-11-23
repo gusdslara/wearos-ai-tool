@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         pendingJob = intent.getStringExtra(EXTRA_JOB)
+        applyDemoExtra(intent)
         setContent {
             AppTheme {
                 val nav = rememberSwipeDismissableNavController()
@@ -80,9 +81,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(EXTRA_JOB)?.let { pendingJob = it }
+        applyDemoExtra(intent)
     }
 
-    companion object { const val EXTRA_JOB = "job" }
+    /** Scripted showcases: `--ez demo true|false` toggles demo mode from adb. */
+    private fun applyDemoExtra(i: Intent) {
+        if (i.hasExtra(EXTRA_DEMO)) AiApp.instance.setDemo(i.getBooleanExtra(EXTRA_DEMO, false))
+    }
+
+    companion object {
+        const val EXTRA_JOB = "job"
+        const val EXTRA_DEMO = "demo"
+    }
 }
 
 object Routes {

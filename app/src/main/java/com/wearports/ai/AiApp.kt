@@ -3,6 +3,7 @@ package com.wearports.ai
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import com.wearports.ai.core.Demo
 import com.wearports.ai.core.KeyVault
 import com.wearports.ai.core.Prefs
 import com.wearports.ai.core.Store
@@ -21,9 +22,15 @@ class AiApp : Application() {
         prefs = Prefs(this)
         store = Store(this)
         ai = AiService(vault, prefs)
+        vault.demo = prefs.state.value.demoMode
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_JOBS, "Criações e pesquisas", NotificationManager.IMPORTANCE_DEFAULT)
         )
+    }
+
+    fun setDemo(on: Boolean) {
+        prefs.update { it.copy(demoMode = on) }
+        Demo.apply(on, store, vault)
     }
 
     companion object {

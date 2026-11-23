@@ -96,7 +96,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { CompanionTheme { Surface(Modifier.fillMaxSize()) { SetupScreen() } } }
+        // `adb shell am start -n com.wearports.ai/com.wearports.ai.companion.MainActivity --ez demo true`
+        val demo = intent.getBooleanExtra("demo", false)
+        setContent { CompanionTheme { Surface(Modifier.fillMaxSize()) { SetupScreen(demo) } } }
     }
 }
 
@@ -113,7 +115,7 @@ private fun CompanionTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SetupScreen() {
+private fun SetupScreen(demo: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val values = remember { mutableStateMapOf<String, String>() }
@@ -123,6 +125,7 @@ private fun SetupScreen() {
     var configured by remember { mutableStateOf<Set<String>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
+    var demoWatch by remember { mutableStateOf<String?>(null) }
 
     val messages = remember { Wearable.getMessageClient(ctx) }
     DisposableEffect(Unit) {
@@ -139,23 +142,25 @@ private fun SetupScreen() {
     }
 
     suspend fun refresh() {
+        if (demo) { loading = false; demoWatch = "Galaxy Watch8"; configured = setOf("gemini", "openai"); return }
         loading = true
         runCatching {
             nodes.clear()
             nodes.addAll(Wearable.getNodeClient(ctx).connectedNodes.await())
             nodes.forEach { messages.sendMessage(it.id, Contract.PATH_STATUS, ByteArray(0)).await() }
-        }.onFailure { status = "Não foi possível falar com o relógio: ${it.message}" }
+        }.onFailure { status = friendlyError(it) }
         loading = false
     }
     LaunchedEffect(Unit) { refresh() }
 
     fun send(payload: Map<String, String>) = scope.launch {
+        if (demo) { status = "Pronto! O relógio confirmou as chaves."; configured = configured.orEmpty() + payload.keys; values.clear(); return@launch }
         if (nodes.isEmpty()) { status = "Nenhum relógio conectado."; return@launch }
         sending = true
         status = "Enviando…"
         val json = JSONObject(payload).toString().toByteArray()
         runCatching { nodes.forEach { messages.sendMessage(it.id, Contract.PATH_KEYS, json).await() } }
-            .onFailure { sending = false; status = "Falha ao enviar: ${it.message}. Abra o AI Wear no relógio e tente de novo." }
+            .onFailure { sending = false; status = friendlyError(it) }
     }
 
     fun open(url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -181,6 +186,7 @@ private fun SetupScreen() {
                         Text(
                             when {
                                 loading -> "Procurando relógio…"
+                                demoWatch != null -> demoWatch!!
                                 nodes.isEmpty() -> "Nenhum relógio conectado"
                                 else -> nodes.joinToString { it.displayName }
                             },
@@ -188,7 +194,7 @@ private fun SetupScreen() {
                         )
                         Text(
                             when {
-                                nodes.isEmpty() && !loading -> "Abra o Galaxy Wearable / Pixel Watch e conecte o relógio."
+                                demoWatch == null && nodes.isEmpty() && !loading -> "Abra o Galaxy Wearable / Pixel Watch e conecte o relógio."
                                 configured == null -> "Abra o AI Wear no relógio uma vez para ele responder."
                                 configured!!.isEmpty() -> "O relógio ainda não tem chaves."
                                 else -> "No relógio: " + providers.filter { it.id in configured!! }.joinToString { it.label }
@@ -252,7 +258,7 @@ private fun SetupScreen() {
             val filled = values.filterValues { it.isNotBlank() }
             Button(
                 onClick = { send(filled) },
-                enabled = filled.isNotEmpty() && nodes.isNotEmpty() && !sending,
+                enabled = filled.isNotEmpty() && (nodes.isNotEmpty() || demo) && !sending,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
                 Icon(Lucide.Send, null, Modifier.size(18.dp))
@@ -266,5 +272,15 @@ private fun SetupScreen() {
             )
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Turns Play Services errors into something a person can act on. */
+private fun friendlyError(t: Throwable): String {
+    val code = (t as? com.google.android.gms.common.api.ApiException)?.statusCode
+        ?: (t.cause as? com.google.android.gms.common.api.ApiException)?.statusCode
+    return when (code) {
+        17 -> "Este celular não tem o app do relógio (Galaxy Wearable ou Wear OS) para falar por Bluetooth. Use o QR code no relógio: Ajustes > Chaves de API > QR code."
+        else -> "Não foi possível falar com o relógio. Abra o AI Wear no relógio, confira o Bluetooth e toque em Atualizar."
     }
 }
