@@ -104,7 +104,7 @@ fun TransformingLazyColumnScope.toggle(
 fun TransformingLazyColumnScope.note(spec: TransformationSpec, text: String, error: Boolean = false) = item {
     Text(
         text,
-        modifier = Modifier.row(this, spec).padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         style = MaterialTheme.typography.bodySmall,
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

@@ -63,7 +63,11 @@ object Demo {
 
     suspend fun transcribe(): String { delay(700); return "Qual a melhor hora para correr hoje em São Paulo?" }
 
-    suspend fun image(prompt: String): ByteArray { delay(2500); return art(prompt.length % 2) }
+    suspend fun image(prompt: String): ByteArray {
+        delay(2500)
+        val p = prompt.lowercase()
+        return art(when { "gato" in p || "cat" in p -> 1; "farol" in p || "lighthouse" in p -> 0; else -> 2 })
+    }
 
     suspend fun research(): RemoteJob { delay(3000); return RemoteJob("demo", true, false, REPORT, REPORT_SOURCES, null) }
 
@@ -93,6 +97,22 @@ object Demo {
             c.drawCircle(s * .73f, s * .32f, s * .018f, p)
             p.color = 0xFF10151F.toInt()
             c.drawOval(s * .55f, s * .58f, s * 1.05f, s * .68f, p)
+        } else if (style == 2) {
+            // Minimal flat coffee icon.
+            p.color = 0xFFF3E9DC.toInt(); c.drawRect(0f, 0f, s, s, p)
+            p.color = 0xFFE0B98F.toInt(); c.drawCircle(s * .5f, s * .5f, s * .36f, p)
+            p.color = 0xFF3B2A20.toInt()
+            c.drawRoundRect(s * .32f, s * .40f, s * .62f, s * .70f, s * .05f, s * .05f, p)   // cup
+            p.style = Paint.Style.STROKE; p.strokeWidth = s * .035f
+            c.drawCircle(s * .65f, s * .53f, s * .06f, p)                                    // handle
+            p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = s * .022f; p.color = 0xFF8A5A3C.toInt()
+            for (i in 0..2) {                                                                // steam
+                val x = s * (.39f + i * .08f)
+                val path = android.graphics.Path().apply { moveTo(x, s * .35f); cubicTo(x - s * .03f, s * .31f, x + s * .03f, s * .28f, x, s * .24f) }
+                c.drawPath(path, p)
+            }
+            p.style = Paint.Style.FILL
+            p.color = 0xFF3B2A20.toInt(); c.drawRoundRect(s * .27f, s * .71f, s * .70f, s * .74f, s * .015f, s * .015f, p) // saucer
         } else {
             // Pixel-art cat astronaut.
             p.color = 0xFF0D1030.toInt(); c.drawRect(0f, 0f, s, s, p)

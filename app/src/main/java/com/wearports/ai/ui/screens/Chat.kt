@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -245,20 +246,20 @@ fun ChatScreen(nav: NavController, p: Provider, convId: String, mode: String) {
             }
             conv.messages.forEachIndexed { i, m ->
                 item {
-                    Bubble(m, accent, muted, Modifier.row(this, spec),
+                    Bubble(m, accent, muted, Modifier.fillMaxWidth(),
                         onSpeak = if (m.role == "assistant") ({ vm.speaker.speak(m.text) }) else null,
                         onSource = { url -> scope.launch { openOnPhone(ctx, url) } })
                 }
             }
             streaming?.let { s ->
                 item {
-                    if (s.isEmpty()) Box(Modifier.row(this, spec).padding(8.dp), contentAlignment = Alignment.Center) {
+                    if (s.isEmpty()) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(28.dp))
-                    } else Bubble(Msg("assistant", s), accent, muted, Modifier.row(this, spec), null, {})
+                    } else Bubble(Msg("assistant", s), accent, muted, Modifier.fillMaxWidth(), null, {})
                 }
             }
             item {
-                Row(Modifier.row(this, spec), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     FilledTonalIconButton(onClick = { type("Pergunte ao ${p.label}", null) }) { Icon(Lucide.Keyboard, "Digitar") }
                 }
             }
@@ -298,16 +299,23 @@ private fun Bubble(m: Msg, accent: androidx.compose.ui.graphics.Color, muted: an
             )
         }
         if (onSpeak != null || m.sources.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Centred so the speak button never lands outside the round glass.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 onSpeak?.let { IconButton(onClick = it, modifier = Modifier.size(40.dp)) { Icon(Lucide.Volume, "Ouvir resposta", Modifier.size(18.dp)) } }
                 if (m.sources.isNotEmpty()) Text("${m.sources.size} fontes", style = MaterialTheme.typography.labelSmall, color = muted)
             }
+            // Source chips: full-width, two lines, 40 dp tall touch targets; tap opens on the phone.
             m.sources.take(4).forEachIndexed { i, s ->
-                TextButton(onClick = { onSource(s.url) }, modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Lucide.Globe, null, Modifier.size(14.dp))
-                        Text(" ${i + 1}. ${s.title}", maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                    }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .clickable(onClickLabel = "Abrir fonte no celular") { onSource(s.url) }
+                        .heightIn(min = 40.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Lucide.Globe, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("${i + 1}. ${s.title}", Modifier.padding(start = 6.dp), maxLines = 2,
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -328,7 +336,8 @@ fun RecordingOverlay(vm: ChatViewModel) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
             Icon(Lucide.Mic, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
         }
-        Text("Ouvindo… toque para enviar", Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp),
+        // Kept well inside the round glass: two short lines, centred, away from the bezel.
+        Text("Ouvindo…\nToque para enviar", Modifier.align(Alignment.BottomCenter).padding(start = 48.dp, end = 48.dp, bottom = 44.dp),
             style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
@@ -338,7 +347,7 @@ fun BusyOverlay(label: String) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(Modifier.size(40.dp))
-            Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+            Text(label, Modifier.padding(top = 8.dp, start = 40.dp, end = 40.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
         }
     }
 }

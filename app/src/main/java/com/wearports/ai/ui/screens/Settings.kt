@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color as AColor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -125,7 +126,7 @@ fun KeyEditScreen(nav: NavController, p: Provider) {
         else { vault.set(p, k.replace(" ", "")); info = "Chave salva." }
     }
     ListScreen { spec ->
-        item { Box(Modifier.row(this, spec), contentAlignment = Alignment.Center) { ProviderLogo(p, 32.dp) } }
+        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ProviderLogo(p, 32.dp) } }
         header(p.label, spec)
         note(spec, if (p in keys) "Chave atual: ${vault.preview(p)}" else "Formato esperado: ${p.keyHint}")
         info?.let { note(spec, it) }
@@ -168,11 +169,11 @@ fun PairPhoneScreen(nav: NavController) {
         val received = keys - before
         when {
             received.isNotEmpty() -> {
-                item { Box(Modifier.row(this, spec), contentAlignment = Alignment.Center) { androidx.wear.compose.material3.Icon(Lucide.Check, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } }
+                item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { androidx.wear.compose.material3.Icon(Lucide.Check, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } }
                 note(spec, "Recebido: ${received.joinToString { it.label }}")
                 action(spec, "Concluir", tonal = false) { nav.popBackStack("home", false) }
             }
-            !searched -> item { Box(Modifier.row(this, spec).padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) } }
+            !searched -> item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) } }
             companionNode != null -> {
                 note(spec, if (opened) "Continue no celular: cole as chaves e toque em Enviar ao relógio." else "App AI Wear encontrado no celular.")
                 action(spec, if (opened) "Abrir de novo" else "Abrir no celular", Lucide.Smartphone, tonal = opened) {
@@ -207,13 +208,13 @@ fun PairQrScreen() {
         header("QR code", spec)
         when (val s = state) {
             LanPairServer.State.WaitingWifi -> {
-                item { Box(Modifier.row(this, spec).padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) } }
+                item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) } }
                 note(spec, "Ligando o Wi-Fi do relógio…")
             }
             is LanPairServer.State.Ready -> {
                 item {
                     val qr = remember(s.url) { qrBitmap(s.url, 220) }
-                    Box(Modifier.row(this, spec), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         // White quiet zone keeps the code scannable against the black watch face.
                         Image(qr.asImageBitmap(), "QR code com o endereço de configuração", filterQuality = FilterQuality.None,
                             modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp))
@@ -223,7 +224,7 @@ fun PairQrScreen() {
                 note(spec, s.url)
             }
             is LanPairServer.State.Saved -> {
-                item { Box(Modifier.row(this, spec), contentAlignment = Alignment.Center) { androidx.wear.compose.material3.Icon(Lucide.Check, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } }
+                item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { androidx.wear.compose.material3.Icon(Lucide.Check, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } }
                 note(spec, "${s.count} chave(s) salva(s). Pode fechar a página no celular.")
             }
             is LanPairServer.State.Failed -> {
@@ -271,7 +272,7 @@ fun FeaturesScreen(p: Provider) {
     val prefs = AiApp.instance.prefs
     prefs.state.collectAsState().value
     ListScreen { spec ->
-        item { Box(Modifier.row(this, spec), contentAlignment = Alignment.Center) { ProviderLogo(p, 28.dp) } }
+        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ProviderLogo(p, 28.dp) } }
         header("Recursos", spec)
         note(spec, "Desligue o que não usa para deixar o menu do ${p.label} mais curto.")
         p.features.filter { it != Feature.CHAT }.forEach { f ->

@@ -1,5 +1,6 @@
 package com.wearports.ai.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -97,7 +98,7 @@ fun ProviderScreen(nav: NavController, p: Provider) {
     ListScreen(
         edgeButton = if (hasKey) { { EdgeButton(onClick = { nav.navigate(Routes.chat(p, mode = "talk")) }) { Icon(Lucide.Mic, "Falar") } } } else null,
     ) { spec ->
-        item { Box(Modifier.row(this, spec), contentAlignment = Alignment.Center) { ProviderLogo(p, 32.dp) } }
+        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ProviderLogo(p, 32.dp) } }
         header(p.label, spec)
         if (!hasKey) {
             note(spec, "Este assistente precisa de uma chave de API (${p.keyHint}).")

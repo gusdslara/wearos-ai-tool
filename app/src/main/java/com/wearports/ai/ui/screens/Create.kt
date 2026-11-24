@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -134,7 +135,7 @@ fun JobScreen(nav: NavController, id: String) {
         note(spec, job.prompt)
         when (job.status) {
             JobStatus.RUNNING -> {
-                item { Box(Modifier.row(this, spec).padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(40.dp)) } }
+                item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(40.dp)) } }
                 note(spec, "Trabalhando nisso. Pode sair do app: você recebe um aviso quando ficar pronto.")
             }
             JobStatus.FAILED -> note(spec, job.error ?: "Falhou", error = true)
@@ -144,7 +145,7 @@ fun JobScreen(nav: NavController, id: String) {
                         runCatching { BitmapFactory.decodeFile(job.result, BitmapFactory.Options().apply { inSampleSize = 2 }) }.getOrNull()
                     }
                     if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = job.prompt, contentScale = ContentScale.Crop,
-                        modifier = Modifier.row(this, spec).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
                 }
                 JobKind.VIDEO -> item {
                     AndroidView(
@@ -153,13 +154,13 @@ fun JobScreen(nav: NavController, id: String) {
                             setOnPreparedListener { mp -> mp.isLooping = true; start() }
                             setOnClickListener { if (isPlaying) pause() else start() }
                         } },
-                        modifier = Modifier.row(this, spec).aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)),
                     )
                 }
                 JobKind.RESEARCH -> {
                     // Split the report into paragraphs so the list can scale and scroll smoothly with the crown.
                     job.result.orEmpty().split(Regex("\n{2,}")).filter { it.isNotBlank() }.forEach { para ->
-                        item { Text(markdown(para, accent, muted), Modifier.row(this, spec).padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.bodySmall) }
+                        item { Text(markdown(para, accent, muted), Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 3.dp), style = MaterialTheme.typography.bodySmall) }
                     }
                     if (job.sources.isNotEmpty()) {
                         header("Fontes", spec)

@@ -109,7 +109,7 @@ fun LiveScreen(nav: NavController, p: Provider) {
 
     val pulse = rememberInfiniteTransition(label = "pulse")
     val breathe by pulse.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "breathe")
-    val talking by animateFloatAsState(if (state == LiveState.LISTENING) 1f + level * 0.5f else 1f, label = "lvl")
+    val talking by animateFloatAsState(if (state == LiveState.LISTENING) 1f + level * 0.25f else 1f, label = "lvl")
     val orbScale = when (state) {
         LiveState.SPEAKING, LiveState.THINKING, LiveState.CONNECTING -> breathe
         else -> talking
@@ -138,9 +138,9 @@ fun LiveScreen(nav: NavController, p: Provider) {
                 )
             }
 
-            Box(Modifier.size(86.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(86.dp).scale(orbScale).clip(CircleShape).background(accent.copy(alpha = 0.18f)))
-                Box(Modifier.size(58.dp).scale(if (state == LiveState.SPEAKING) breathe else 1f).clip(CircleShape)
+            Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(80.dp).scale(orbScale).clip(CircleShape).background(accent.copy(alpha = 0.18f)))
+                Box(Modifier.size(54.dp).scale(if (state == LiveState.SPEAKING) breathe else 1f).clip(CircleShape)
                     .background(if (state == LiveState.ERROR) MaterialTheme.colorScheme.error else accent))
             }
 
@@ -148,7 +148,7 @@ fun LiveScreen(nav: NavController, p: Provider) {
                 ?: lines.lastOrNull()?.let { (if (it.fromUser) "Você: " else "") + it.text }
                 ?: "Fale quando quiser. Use fones Bluetooth para áudio melhor."
             Text(
-                caption, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                caption, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state == LiveState.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
