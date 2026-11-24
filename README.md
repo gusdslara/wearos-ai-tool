@@ -68,6 +68,21 @@ The URL contains a random one-time token. The server only responds while that sc
 - **Create image / video / deep research**: dictate or type, or pick a suggestion. The job runs in the background (WorkManager) and you get a notification when it's done. Research can take 5–30 minutes; the app keeps checking even if you close it.
 - **Ajustes**: short answers tuned for the watch, web search, read answers aloud, send dictation directly, interrupt during calls, models, and features per assistant.
 
+### Demo mode (no keys, no network)
+
+For showcases and screenshots, use **Ajustes > Avançado > Modo demonstração** on the watch. In demo mode:
+- every assistant appears configured;
+- answers stream from canned text;
+- the voice call is simulated;
+- Criações comes pre-filled with images, a research report and a running video job.
+
+Both apps also take it from adb:
+
+```bash
+adb shell am start -n com.wearports.ai/.MainActivity --ez demo true      # watch (false turns it off)
+adb shell am start -n com.wearports.ai/com.wearports.ai.companion.MainActivity --ez demo true   # phone
+```
+
 ---
 
 ## Build and install
