@@ -1,6 +1,12 @@
 <resources>
     <style name="Theme.AiWear" parent="android:Theme.DeviceDefault">
-        <item name="android:windowBackground">#000000</item>
-        <item name="android:colorBackground">#000000</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+    </style>
+
+    <style name="Theme.AiWear.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_ai_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.AiWear</item>
     </style>
 </resources>
