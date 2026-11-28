@@ -1,10 +1,48 @@
-# AI Wear: Gemini, ChatGPT and Perplexity on Wear OS
+<p align="center"><img src="docs/icon.png" alt="AI Wear" width="120"></p>
+
+<h1 align="center">AI Wear: Gemini, ChatGPT and Perplexity on Wear OS</h1>
+
+<p align="center">
+  <a href="https://github.com/gusdslara/wearos-ai-tool/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/gusdslara/wearos-ai-tool?sort=semver&label=release"></a>
+  <a href="https://github.com/gusdslara/wearos-ai-tool/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gusdslara/wearos-ai-tool/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+  <img alt="Wear OS 3+" src="https://img.shields.io/badge/Wear%20OS-3%2B-74D4B4">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/watch/01_home.png" width="200" alt="Home">
+  <img src="docs/screenshots/watch/07_chat_answer.png" width="200" alt="Chat answer">
+  <img src="docs/screenshots/watch/09_live_call_speaking.png" width="200" alt="Real-time voice call">
+  <img src="docs/screenshots/watch/13_image_result.png" width="200" alt="Generated image">
+</p>
 
 A native Wear OS app, built for round screens, that talks to **Google Gemini**, **OpenAI (ChatGPT)** and **Perplexity** through their official APIs. It has its own UI for each task: chat, voice messages, real-time voice calls, image and video generation, and deep research.
 
 Tested on Galaxy Watch8 (Wear OS 6, 432×432). Requires Wear OS 3+ (API 30).
 
 > Version 2.0 replaces the old GeckoView browser wrapper. Chatbot websites were slow and hard to use on a 1.4" screen, and the microphone did not work. Everything now goes through the official APIs and renders natively.
+
+> **Disclaimer.** AI Wear is an independent project. It is **not affiliated with, endorsed or sponsored by
+> Google, OpenAI or Perplexity AI**. Gemini, ChatGPT, OpenAI, Perplexity, Wear OS and Galaxy Watch are trademarks
+> of their respective owners. You use your own API keys and pay the providers directly.
+
+## Download
+
+Get both APKs from the [latest release](https://github.com/gusdslara/wearos-ai-tool/releases/latest) and check
+them against `SHA256SUMS.txt`:
+
+| File | Install on | Package |
+|---|---|---|
+| `AI-Wear-watch-<version>.apk` | Wear OS 3+ watch (API 30+) | `com.wearports.ai` |
+| `AI-Wear-phone-<version>.apk` | Android 8.0+ phone paired with the watch (optional, for sending API keys) | `com.wearports.ai` |
+
+Both are signed with the same release key, which the Wear Data Layer needs to pair them. There is no iOS
+app: the watch side is Wear OS only, and the phone companion uses the Wear Data Layer (an iPhone can still
+send keys through the QR-code page below).
+
+> **Upgrading from builds before v2.0:** releases are now signed with a release key. Older builds (signed
+> with a debug key) cannot be updated in place — uninstall the old app from the watch and phone once, then
+> install the new APKs and add your keys again.
 
 ---
 
@@ -41,7 +79,7 @@ Keys are encrypted on the watch with AES-GCM, using a key held in the Android Ke
 ### Three ways to add keys
 
 **1. Phone app (recommended, works over Bluetooth)**
-1. Install `companion-debug.apk` (or release) on the Android phone paired with the watch.
+1. Install `AI-Wear-phone-<version>.apk` from the release (or your own `companion` build) on the Android phone paired with the watch.
 2. On the watch, open **Ajustes > Chaves de API > App no celular**, then **Abrir no celular**. Or just open "AI Wear" on the phone.
 3. On the phone, tap **Criar chave** to open the provider console, copy the key, tap **Colar**, then **Enviar ao relógio**.
 4. The watch confirms, and the phone shows "no relógio ✓" for each provider.
@@ -102,7 +140,11 @@ adb -s <WATCH_IP>:<PORT> install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s <PHONE> install -r companion/build/outputs/apk/debug/companion-debug.apk
 ```
 
-For a smaller build (R8), run `./gradlew assembleRelease`. It is signed with the debug key so the Data Layer still pairs; use your own key for distribution.
+For a smaller build (R8), run `./gradlew assembleRelease`. It is signed with the key described in a
+`keystore.properties` file in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`;
+ignored by git), or with the debug key if that file is missing. Watch and phone must be signed with the
+same key so the Data Layer pairs them. Pushing a `v*` tag runs the *Release* workflow, which publishes the
+APKs with `SHA256SUMS.txt`.
 
 ---
 
@@ -136,3 +178,39 @@ APIs used (2026):
 | Phone app says "Nenhum relógio conectado" | The phone must be the one paired in Galaxy Wearable / Pixel Watch. Otherwise use the QR code |
 | QR code doesn't load | The watch and phone must be on the same Wi-Fi. Check the watch's Wi-Fi under Settings > Connections |
 | Echo during a call | Use Bluetooth earbuds, or leave **Interromper na chamada** off |
+
+## Screenshots
+
+All captures were taken in demo mode on a 432×432 round Wear OS 6 emulator configured like the Galaxy Watch8,
+plus the companion app on a Galaxy A23.
+
+<p align="center">
+  <img src="docs/screenshots/watch/03_assistant_menu.png" width="180" alt="Assistant menu">
+  <img src="docs/screenshots/watch/08_chat_sources.png" width="180" alt="Chat with sources">
+  <img src="docs/screenshots/watch/10_live_call_listening.png" width="180" alt="Voice call, listening">
+  <img src="docs/screenshots/watch/14_creations.png" width="180" alt="Creations">
+</p>
+<p align="center">
+  <img src="docs/screenshots/watch/15_research_report.png" width="180" alt="Deep research report">
+  <img src="docs/screenshots/watch/18_video_generating.png" width="180" alt="Video job">
+  <img src="docs/screenshots/watch/19_settings.png" width="180" alt="Settings">
+  <img src="docs/screenshots/watch/20_settings_toggles.png" width="180" alt="Feature toggles">
+</p>
+<p align="center">
+  <img src="docs/screenshots/phone/01_companion_paired.png" width="220" alt="Companion app, paired watch">
+  <img src="docs/screenshots/phone/02_companion_send.png" width="220" alt="Companion app, sending keys">
+</p>
+
+All 20 watch screenshots are in [`docs/screenshots/watch/`](docs/screenshots/watch).
+
+## Credits
+
+Built with [Compose for Wear OS](https://developer.android.com/training/wearables/compose),
+[OkHttp](https://github.com/square/okhttp), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization),
+[WorkManager](https://developer.android.com/jetpack/androidx/releases/work), [ZXing](https://github.com/zxing/zxing)
+and [Lucide icons](https://lucide.dev) (via [composables](https://github.com/composablehorizons/compose-icons)).
+Full list with licenses: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## License
+
+[GPL-3.0](LICENSE). The corresponding source for each released APK is the tagged commit.

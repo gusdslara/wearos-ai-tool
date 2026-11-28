@@ -12,3 +12,8 @@ captures/
 output.json
 build_log.txt
 .shots/
+
+# Signing keys never go to git
+keystore.properties
+*.jks
+*.keystore
