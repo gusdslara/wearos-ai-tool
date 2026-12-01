@@ -21,8 +21,8 @@ android {
         applicationId = "com.wearports.ai"
         minSdk = 30
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.1"
     }
 
     signingConfigs {
@@ -70,5 +70,7 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.zxing.core)
     implementation(libs.lucide)
+    // Atualização automática e avisos (apps.gustavolara.pro), módulo vendorizado de apps-hub.
+    implementation(project(":gl-updater"))
     implementation(libs.splashscreen)
 }

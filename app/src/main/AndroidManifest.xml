@@ -30,6 +30,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AiWear">
 
+        <!-- Atualização automática (gl-updater, canal wearos). -->
+        <meta-data
+            android:name="pro.gustavolara.apps.APP_ID"
+            android:value="wearos-ai-tool-wear" />
+
         <uses-library android:name="com.google.android.wearable" android:required="false" />
 
         <!-- Works fully without a phone: keys can be typed on the watch. -->

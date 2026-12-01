@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "wearos-ai-tool"
 include(":app", ":companion")
+include(":gl-updater")

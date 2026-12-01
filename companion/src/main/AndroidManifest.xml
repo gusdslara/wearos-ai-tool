@@ -8,6 +8,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Companion">
 
+        <!-- Atualização automática (gl-updater, canal android). -->
+        <meta-data
+            android:name="pro.gustavolara.apps.APP_ID"
+            android:value="wearos-ai-tool" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

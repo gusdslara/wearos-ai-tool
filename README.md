@@ -146,6 +146,10 @@ ignored by git), or with the debug key if that file is missing. Watch and phone 
 same key so the Data Layer pairs them. Pushing a `v*` tag runs the *Release* workflow, which publishes the
 APKs with `SHA256SUMS.txt`.
 
+Automatic updates (module `gl-updater`): publish with
+`../apps-hub/publish.py android wearos-ai-tool-wear app/build/outputs/apk/release/app-release.apk --channel wearos` and
+`../apps-hub/publish.py android wearos-ai-tool companion/build/outputs/apk/release/companion-release.apk --channel android`.
+
 ---
 
 ## Architecture
