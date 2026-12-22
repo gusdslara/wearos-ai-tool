@@ -36,17 +36,31 @@ import com.wearports.ai.ui.screens.SettingsScreen
 
 class MainActivity : ComponentActivity() {
     private var pendingJob by mutableStateOf<String?>(null)
+    private var pendingQuickTalk by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        pendingJob = intent.getStringExtra(EXTRA_JOB)
-        applyDemoExtra(intent)
+        handleIntent(intent)
         setContent {
             AppTheme {
                 val nav = rememberSwipeDismissableNavController()
                 LaunchedEffect(pendingJob) {
                     pendingJob?.let { nav.navigate(Routes.job(it)); pendingJob = null }
+                }
+                LaunchedEffect(pendingQuickTalk) {
+                    pendingQuickTalk?.let { provId ->
+                        val app = AiApp.instance
+                        val keys = app.vault.configured.value
+                        val p = Provider.of(provId).takeIf { it in keys } ?: keys.firstOrNull()
+                        if (p != null) {
+                            app.prefs.update { it.copy(lastProvider = p.id) }
+                            nav.navigate(Routes.chat(p, mode = "talk"))
+                        } else {
+                            nav.navigate("keys")
+                        }
+                        pendingQuickTalk = null
+                    }
                 }
                 AppScaffold {
                     SwipeDismissableNavHost(navController = nav, startDestination = "home") {
@@ -80,8 +94,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(EXTRA_JOB)?.let { pendingJob = it }
-        applyDemoExtra(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(i: Intent) {
+        i.getStringExtra(EXTRA_JOB)?.let { pendingJob = it }
+        if (i.getBooleanExtra(EXTRA_QUICK_TALK, false)) {
+            pendingQuickTalk = i.getStringExtra(EXTRA_PROVIDER) ?: AiApp.instance.prefs.state.value.lastProvider
+        }
+        applyDemoExtra(i)
     }
 
     /** Scripted showcases: `--ez demo true|false` toggles demo mode from adb. */
@@ -92,6 +113,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_JOB = "job"
         const val EXTRA_DEMO = "demo"
+        const val EXTRA_QUICK_TALK = "quick_talk"
+        const val EXTRA_PROVIDER = "provider"
     }
 }
 

@@ -78,6 +78,41 @@ class AiService(private val vault: KeyVault, private val prefs: Prefs) {
     fun liveKey(p: Provider) = key(p)
     val isDemo get() = vault.demo
     fun liveModel(p: Provider) = model(p, ModelSlot.LIVE)
+
+    /** Lightweight key verification against each provider's official API (no token cost). */
+    suspend fun verifyKey(p: Provider, rawKey: String): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (vault.demo) return@withContext Result.success(Unit)
+        val k = rawKey.trim()
+        if (k.length < 16) return@withContext Result.failure(Exception("Chave curta demais."))
+        runCatching {
+            val req = when (p) {
+                Provider.GEMINI -> okhttp3.Request.Builder()
+                    .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+                    .header("x-goog-api-key", k)
+                    .get()
+                    .build()
+                Provider.OPENAI -> okhttp3.Request.Builder()
+                    .url("https://api.openai.com/v1/models")
+                    .header("Authorization", "Bearer $k")
+                    .get()
+                    .build()
+                // Perplexity doesn't expose a free /models list; querying a missing agent ID
+                // returns 401/403 if the key is invalid and 404 if authenticated.
+                Provider.PERPLEXITY -> okhttp3.Request.Builder()
+                    .url("https://api.perplexity.ai/v1/agent/verify-key-check")
+                    .header("Authorization", "Bearer $k")
+                    .get()
+                    .build()
+            }
+            Net.http.newCall(req).execute().use { r ->
+                when {
+                    r.isSuccessful -> Unit
+                    p == Provider.PERPLEXITY && r.code == 404 -> Unit
+                    else -> throw ApiException(r.code, Net.errorMessage(r.code, r.body.string()))
+                }
+            }
+        }
+    }
 }
 
 class NoTranscriberException : Exception("Sem chave para transcrever áudio")

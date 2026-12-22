@@ -120,10 +120,12 @@ fun KeyEditScreen(nav: NavController, p: Provider) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val type = rememberTextInput { k ->
-        if (k.length < 20) info = "Essa chave parece curta demais. Confira e tente de novo."
-        else { vault.set(p, k.replace(" ", "")); info = "Chave salva." }
+        val clean = k.replace(" ", "")
+        if (clean.length < 16) info = "Essa chave parece curta demais. Confira e tente de novo."
+        else { vault.set(p, clean); info = "Chave salva." }
     }
     ListScreen { spec ->
         item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ProviderLogo(p, 32.dp) } }
@@ -135,8 +137,26 @@ fun KeyEditScreen(nav: NavController, p: Provider) {
         }
         action(spec, "Colar pelo celular", Lucide.Smartphone, "App companheiro ou QR code") { nav.navigate("pair/phone") }
         action(spec, "Digitar no relógio", Lucide.Keyboard, "Teclado, ou \"digitar no celular\"") { type("Chave do ${p.label}", null) }
-        if (p in keys) action(spec, if (confirm) "Toque de novo para remover" else "Remover chave", Lucide.Trash, danger = confirm) {
-            if (!confirm) confirm = true else { vault.set(p, null); confirm = false; info = "Chave removida." }
+        if (p in keys) {
+            action(spec, if (testing) "Testando…" else "Testar chave", Lucide.Check, enabled = !testing) {
+                val saved = vault.get(p)
+                if (saved.isNullOrBlank()) info = "Nenhuma chave salva."
+                else {
+                    testing = true
+                    info = "Verificando com ${p.label}…"
+                    scope.launch {
+                        val res = AiApp.instance.ai.verifyKey(p, saved)
+                        testing = false
+                        info = res.fold(
+                            onSuccess = { "Chave válida ✓" },
+                            onFailure = { "Falha: ${it.message}" },
+                        )
+                    }
+                }
+            }
+            action(spec, if (confirm) "Toque de novo para remover" else "Remover chave", Lucide.Trash, danger = confirm) {
+                if (!confirm) confirm = true else { vault.set(p, null); confirm = false; info = "Chave removida." }
+            }
         }
     }
 }

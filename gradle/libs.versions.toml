@@ -11,6 +11,11 @@ serialization = "1.13.0"
 playServicesWearable = "20.0.1"
 wearRemote = "1.2.0"
 wearInput = "1.2.0"
+wearComplications = "1.2.1"
+wearTiles = "1.4.1"
+protolayout = "1.2.1"
+guava = "33.3.1-android"
+concurrentFutures = "1.2.0"
 work = "2.12.0"
 zxing = "3.5.4"
 lucide = "2.2.1"
@@ -35,6 +40,11 @@ serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serializ
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
 wear-remote-interactions = { group = "androidx.wear", name = "wear-remote-interactions", version.ref = "wearRemote" }
 wear-input = { group = "androidx.wear", name = "wear-input", version.ref = "wearInput" }
+wear-complications-ktx = { group = "androidx.wear.watchface", name = "watchface-complications-data-source-ktx", version.ref = "wearComplications" }
+wear-tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "wearTiles" }
+wear-protolayout = { group = "androidx.wear.protolayout", name = "protolayout", version.ref = "protolayout" }
+wear-protolayout-material = { group = "androidx.wear.protolayout", name = "protolayout-material", version.ref = "protolayout" }
+concurrent-futures = { group = "androidx.concurrent", name = "concurrent-futures-ktx", version.ref = "concurrentFutures" }
 work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 lucide = { group = "com.composables", name = "icons-lucide-cmp-android", version.ref = "lucide" }

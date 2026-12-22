@@ -117,7 +117,8 @@ class LanPairServer(private val context: Context, private val vault: KeyVault, p
         val rows = Provider.entries.joinToString("") { p ->
             val status = if (vault.has(p)) "<span class=ok>salva: ${vault.preview(p)}</span>" else "<span class=no>sem chave</span>"
             """<label><b>${p.label}</b> $status
-              <input name="${p.id}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${p.keyHint}">
+              <div class=row><input id="in-${p.id}" name="${p.id}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${p.keyHint}">
+              <button type=button class=paste onclick="pasteKey('${p.id}')">Colar</button></div>
               <a href="${p.keyConsoleUrl}" target="_blank" rel="noopener">Criar chave do ${p.label} ↗</a></label>"""
         }
         val banner = when {
@@ -127,18 +128,27 @@ class LanPairServer(private val context: Context, private val vault: KeyVault, p
         }
         return """<!doctype html><html lang=pt-BR><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>AI Wear · chaves</title><style>
-:root{--bg:#0b0b0c;--card:#17181a;--fg:#ecebe8;--mute:#9a9893;--acc:#8ad4b9;--bad:#f2a7a0}
-@media (prefers-color-scheme:light){:root{--bg:#f6f5f2;--card:#fff;--fg:#1b1b1a;--mute:#5f5d58;--acc:#16775a;--bad:#a13b31}}
+:root{--bg:#0b0b0c;--card:#17181a;--fg:#ecebe8;--mute:#9a9893;--acc:#8ad4b9;--bad:#f2a7a0;--line:#3a3a3a}
+@media (prefers-color-scheme:light){:root{--bg:#f6f5f2;--card:#fff;--fg:#1b1b1a;--mute:#5f5d58;--acc:#16775a;--bad:#a13b31;--line:#cfcdc8}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:24px 16px}
 main{max-width:480px;margin:auto}h1{font-size:22px;margin:0 0 4px}p{color:var(--mute);margin:0 0 20px}
 label{display:block;background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
-input{width:100%;margin:10px 0 8px;padding:12px;border-radius:10px;border:1px solid #3a3a3a;background:transparent;color:inherit;font:15px ui-monospace,monospace;min-height:44px}
+.row{display:flex;gap:8px;align-items:center;margin:10px 0 8px}
+input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:15px ui-monospace,monospace;min-height:44px}
+.paste{width:auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--acc);font-weight:600;font-size:14px;cursor:pointer}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 a{color:var(--acc);font-size:14px}.ok{color:var(--acc);font-size:13px}.no{color:var(--bad);font-size:13px}
-button{width:100%;min-height:48px;border:0;border-radius:24px;background:var(--acc);color:#04130d;font-weight:600;font-size:16px}
+button[type=submit]{width:100%;min-height:48px;border:0;border-radius:24px;background:var(--acc);color:#04130d;font-weight:600;font-size:16px;cursor:pointer}
 .done{color:var(--acc);font-weight:600}small{display:block;color:var(--mute);margin-top:16px}
 </style><main><h1>Chaves de API do relógio</h1><p>Cole só as que quiser trocar. Campos vazios mantêm a chave atual.</p>$banner
 <form method=post>$rows<button type=submit>Salvar no relógio</button></form>
-<small>A página só existe na sua rede Wi-Fi, enquanto a tela de QR estiver aberta no relógio. As chaves ficam criptografadas no relógio.</small></main></html>"""
+<small>A página só existe na sua rede Wi-Fi local (HTTP sem TLS), enquanto a tela de QR estiver aberta no relógio. Use apenas em redes confiáveis. As chaves ficam criptografadas no relógio.</small></main>
+<script>
+async function pasteKey(id){
+  const el=document.getElementById('in-'+id);
+  try{const t=(await navigator.clipboard.readText()||'').trim();if(t)el.value=t;else el.focus();}
+  catch(e){el.focus();}
+}
+</script></html>"""
     }
 }

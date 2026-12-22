@@ -24,7 +24,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +56,10 @@ import com.composables.icons.lucide.Keyboard
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.RotateCcw
 import com.composables.icons.lucide.Send
 import com.composables.icons.lucide.Square
+import com.composables.icons.lucide.Trash
 import com.composables.icons.lucide.Volume
 import com.composables.icons.lucide.X
 import com.wearports.ai.AiApp
@@ -90,6 +95,7 @@ class ChatViewModel(private val p: Provider, convId: String, val handsFree: Bool
     val recorder = VoiceRecorder()
     val speaker = Speaker(app)
     private var job: Job? = null
+    @Volatile private var discardRecordingFlag = false
 
     fun send(text: String, viaVoice: Boolean = false) {
         if (text.isBlank() || phase.value == Phase.THINKING) return
@@ -102,12 +108,27 @@ class ChatViewModel(private val p: Provider, convId: String, val handsFree: Bool
         )
         conv.value = next
         app.store.upsert(next)
+        streamReply(next, viaVoice = viaVoice)
+    }
+
+    fun regenerateLast() {
+        if (phase.value == Phase.THINKING) return
+        val msgs = conv.value.messages
+        val lastUserIdx = msgs.indexOfLast { it.role == "user" }
+        if (lastUserIdx < 0) return
+        val trimmed = conv.value.copy(messages = msgs.subList(0, lastUserIdx + 1))
+        conv.value = trimmed
+        app.store.upsert(trimmed)
+        streamReply(trimmed, viaVoice = msgs[lastUserIdx].viaVoice)
+    }
+
+    private fun streamReply(target: Conversation, viaVoice: Boolean) {
         phase.value = Phase.THINKING
         streaming.value = ""
         job = viewModelScope.launch {
             val sb = StringBuilder()
             try {
-                app.ai.chat(p, next).collect { ev ->
+                app.ai.chat(p, target).collect { ev ->
                     when (ev) {
                         is ChatEvent.Delta -> { sb.append(ev.text); streaming.value = sb.toString() }
                         is ChatEvent.Done -> {
@@ -146,11 +167,12 @@ class ChatViewModel(private val p: Provider, convId: String, val handsFree: Bool
     fun record() {
         if (!app.ai.canTranscribeInCloud()) { needsSystemStt.value = true; return }
         speaker.stop()
+        discardRecordingFlag = false
         phase.value = Phase.RECORDING
         viewModelScope.launch {
             try {
                 val wav = recorder.record()
-                if (wav == null) { phase.value = Phase.IDLE; return@launch }
+                if (discardRecordingFlag || wav == null) { phase.value = Phase.IDLE; return@launch }
                 phase.value = Phase.TRANSCRIBING
                 val text = app.ai.transcribe(wav, p)
                 phase.value = Phase.IDLE
@@ -169,6 +191,12 @@ class ChatViewModel(private val p: Provider, convId: String, val handsFree: Bool
     }
 
     fun stopRecording() = recorder.stop()
+
+    fun discardRecording() {
+        discardRecordingFlag = true
+        recorder.stop()
+        phase.value = Phase.IDLE
+    }
 
     fun deleteConversation() { app.store.deleteConversation(conv.value.id) }
 
@@ -189,6 +217,7 @@ fun ChatScreen(nav: NavController, p: Provider, convId: String, mode: String) {
     val listState = rememberTransformingLazyColumnState()
     val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val type = rememberTextInput { vm.send(it) }
     val editDraft = rememberTextInput { vm.send(it, viaVoice = true) }
@@ -215,10 +244,15 @@ fun ChatScreen(nav: NavController, p: Provider, convId: String, mode: String) {
     }
     LaunchedEffect(Unit) { if ((mode == "talk" || mode == "voice") && conv.messages.isEmpty()) talk() }
 
-    // Keep the newest content in view while streaming.
+    // Keep the newest content in view while streaming, unless the user scrolled up to read.
     val total = conv.messages.size + (if (streaming != null) 1 else 0)
-    LaunchedEffect(total, streaming?.length?.div(120)) {
+    LaunchedEffect(conv.messages.size) {
         if (total > 0) runCatching { listState.animateScrollToItem(total + 1) }
+    }
+    LaunchedEffect(streaming?.length?.div(160)) {
+        if (streaming != null && total > 0 && !listState.canScrollForward) {
+            runCatching { listState.animateScrollToItem(total + 1) }
+        }
     }
 
     // Keep the screen awake while recording or in hands-free mode.
@@ -245,9 +279,18 @@ fun ChatScreen(nav: NavController, p: Provider, convId: String, mode: String) {
                 if (settings.webSearch) note(spec, "Pesquisa na web ligada")
             }
             conv.messages.forEachIndexed { i, m ->
+                val isLast = i == conv.messages.lastIndex
                 item {
                     Bubble(m, accent, muted, Modifier.fillMaxWidth(),
                         onSpeak = if (m.role == "assistant") ({ vm.speaker.speak(m.text) }) else null,
+                        onRegenerate = if (isLast && (m.role == "assistant" || m.role == "error") && phase == Phase.IDLE) ({ vm.regenerateLast() }) else null,
+                        onErrorAction = if (m.role == "error") {
+                            when {
+                                m.text.contains("Modelo", ignoreCase = true) -> ("Modelos" to { nav.navigate("models") })
+                                m.text.contains("Chave", ignoreCase = true) || m.text.contains("Configure", ignoreCase = true) -> ("Chaves" to { nav.navigate("keys") })
+                                else -> null
+                            }
+                        } else null,
                         onSource = { url -> scope.launch { openOnPhone(ctx, url) } })
                 }
             }
@@ -255,14 +298,29 @@ fun ChatScreen(nav: NavController, p: Provider, convId: String, mode: String) {
                 item {
                     if (s.isEmpty()) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(28.dp))
-                    } else Bubble(Msg("assistant", s), accent, muted, Modifier.fillMaxWidth(), null, {})
+                    } else Bubble(Msg("assistant", s), accent, muted, Modifier.fillMaxWidth(), null, null, null, {})
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     FilledTonalIconButton(onClick = { type("Pergunte ao ${p.label}", null) }) { Icon(Lucide.Keyboard, "Digitar") }
+                    if (conv.messages.isNotEmpty() && phase == Phase.IDLE) {
+                        FilledTonalIconButton(
+                            onClick = {
+                                if (!confirmDelete) confirmDelete = true
+                                else { vm.deleteConversation(); nav.popBackStack() }
+                            },
+                            colors = if (confirmDelete) {
+                                androidx.wear.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                            } else androidx.wear.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(),
+                        ) { Icon(Lucide.Trash, if (confirmDelete) "Confirmar apagar conversa" else "Apagar conversa") }
+                    }
                 }
             }
+            if (confirmDelete) note(spec, "Toque na lixeira de novo para apagar", error = true)
         }
 
         when (phase) {
@@ -275,7 +333,16 @@ fun ChatScreen(nav: NavController, p: Provider, convId: String, mode: String) {
 }
 
 @Composable
-private fun Bubble(m: Msg, accent: androidx.compose.ui.graphics.Color, muted: androidx.compose.ui.graphics.Color, modifier: Modifier, onSpeak: (() -> Unit)?, onSource: (String) -> Unit) {
+private fun Bubble(
+    m: Msg,
+    accent: androidx.compose.ui.graphics.Color,
+    muted: androidx.compose.ui.graphics.Color,
+    modifier: Modifier,
+    onSpeak: (() -> Unit)?,
+    onRegenerate: (() -> Unit)?,
+    onErrorAction: Pair<String, () -> Unit>?,
+    onSource: (String) -> Unit,
+) {
     val user = m.role == "user"
     val error = m.role == "error"
     Column(modifier.padding(vertical = 2.dp), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
@@ -298,10 +365,12 @@ private fun Bubble(m: Msg, accent: androidx.compose.ui.graphics.Color, muted: an
                 color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
             )
         }
-        if (onSpeak != null || m.sources.isNotEmpty()) {
-            // Centred so the speak button never lands outside the round glass.
+        if (onSpeak != null || onRegenerate != null || onErrorAction != null || m.sources.isNotEmpty()) {
+            // Centred so action buttons never land outside the round glass.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 onSpeak?.let { IconButton(onClick = it, modifier = Modifier.size(40.dp)) { Icon(Lucide.Volume, "Ouvir resposta", Modifier.size(18.dp)) } }
+                onRegenerate?.let { IconButton(onClick = it, modifier = Modifier.size(40.dp)) { Icon(Lucide.RotateCcw, "Gerar de novo", Modifier.size(18.dp)) } }
+                onErrorAction?.let { (label, act) -> TextButton(onClick = act) { Text(label) } }
                 if (m.sources.isNotEmpty()) Text("${m.sources.size} fontes", style = MaterialTheme.typography.labelSmall, color = muted)
             }
             // Source chips: full-width, two lines, 40 dp tall touch targets; tap opens on the phone.
@@ -336,9 +405,17 @@ fun RecordingOverlay(vm: ChatViewModel) {
         Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
             Icon(Lucide.Mic, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
         }
-        // Kept well inside the round glass: two short lines, centred, away from the bezel.
-        Text("Ouvindo…\nToque para enviar", Modifier.align(Alignment.BottomCenter).padding(start = 48.dp, end = 48.dp, bottom = 44.dp),
-            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        // Kept well inside the round glass: discard button + short hint away from the bezel.
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(start = 36.dp, end = 36.dp, bottom = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalIconButton(onClick = vm::discardRecording, modifier = Modifier.size(40.dp)) {
+                Icon(Lucide.X, "Descartar áudio", Modifier.size(18.dp))
+            }
+            Text("Toque no orb\npara enviar", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+        }
     }
 }
 

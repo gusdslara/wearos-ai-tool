@@ -1,12 +1,16 @@
 package com.wearports.ai.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.speech.RecognizerIntent
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
@@ -85,7 +89,19 @@ fun CreateScreen(nav: NavController, p: Provider, kind: JobKind) {
     }
 
     val type = rememberTextInput { submit(it) }
+    val systemStt = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { submit(it) }
+        }
+    }
     val speak = rememberWithMic(onDenied = { error = "Permita o microfone para ditar." }) {
+        if (!app.ai.canTranscribeInCloud()) {
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Descreva o pedido")
+            runCatching { systemStt.launch(i) }.onFailure { type("Descreva o pedido", null) }
+            return@rememberWithMic
+        }
         scope.launch {
             busy = "Ouvindo… toque para parar"
             runCatching {
@@ -122,6 +138,7 @@ fun JobScreen(nav: NavController, id: String) {
     val jobs by AiApp.instance.store.jobs.collectAsState()
     val job = jobs.firstOrNull { it.id == id }
     var confirmDelete by remember { mutableStateOf(false) }
+    var fullImage by remember { mutableStateOf(false) }
     if (job == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Item removido") }
         return
@@ -130,50 +147,65 @@ fun JobScreen(nav: NavController, id: String) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val p = Provider.of(job.provider)
 
-    ListScreen { spec ->
-        header(when (job.kind) { JobKind.IMAGE -> "Imagem"; JobKind.VIDEO -> "Vídeo"; JobKind.RESEARCH -> "Pesquisa" } + " · " + p.label, spec)
-        note(spec, job.prompt)
-        when (job.status) {
-            JobStatus.RUNNING -> {
-                item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(40.dp)) } }
-                note(spec, "Trabalhando nisso. Pode sair do app: você recebe um aviso quando ficar pronto.")
-            }
-            JobStatus.FAILED -> note(spec, job.error ?: "Falhou", error = true)
-            JobStatus.DONE -> when (job.kind) {
-                JobKind.IMAGE -> item {
-                    val bmp = remember(job.result) {
-                        runCatching { BitmapFactory.decodeFile(job.result, BitmapFactory.Options().apply { inSampleSize = 2 }) }.getOrNull()
-                    }
-                    if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = job.prompt, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+    Box(Modifier.fillMaxSize()) {
+        ListScreen { spec ->
+            header(when (job.kind) { JobKind.IMAGE -> "Imagem"; JobKind.VIDEO -> "Vídeo"; JobKind.RESEARCH -> "Pesquisa" } + " · " + p.label, spec)
+            note(spec, job.prompt)
+            when (job.status) {
+                JobStatus.RUNNING -> {
+                    item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(40.dp)) } }
+                    note(spec, "Trabalhando nisso. Pode sair do app: você recebe um aviso quando ficar pronto.")
                 }
-                JobKind.VIDEO -> item {
-                    AndroidView(
-                        factory = { c -> VideoView(c).apply {
-                            setVideoPath(job.result)
-                            setOnPreparedListener { mp -> mp.isLooping = true; start() }
-                            setOnClickListener { if (isPlaying) pause() else start() }
-                        } },
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)),
-                    )
-                }
-                JobKind.RESEARCH -> {
-                    // Split the report into paragraphs so the list can scale and scroll smoothly with the crown.
-                    job.result.orEmpty().split(Regex("\n{2,}")).filter { it.isNotBlank() }.forEach { para ->
-                        item { Text(markdown(para, accent, muted), Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 3.dp), style = MaterialTheme.typography.bodySmall) }
+                JobStatus.FAILED -> note(spec, job.error ?: "Falhou", error = true)
+                JobStatus.DONE -> when (job.kind) {
+                    JobKind.IMAGE -> item {
+                        val bmp = remember(job.result) {
+                            runCatching { BitmapFactory.decodeFile(job.result, BitmapFactory.Options().apply { inSampleSize = 2 }) }.getOrNull()
+                        }
+                        if (bmp != null) {
+                            Image(bmp.asImageBitmap(), contentDescription = "${job.prompt}. Toque para ampliar", contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).clickable { fullImage = true })
+                        }
                     }
-                    if (job.sources.isNotEmpty()) {
-                        header("Fontes", spec)
-                        job.sources.forEachIndexed { i, s ->
-                            action(spec, "${i + 1}. ${s.title}", Lucide.Globe, "Abrir no celular") { scope.launch { openOnPhone(ctx, s.url) } }
+                    JobKind.VIDEO -> item {
+                        AndroidView(
+                            factory = { c -> VideoView(c).apply {
+                                setVideoPath(job.result)
+                                setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                                setOnClickListener { if (isPlaying) pause() else start() }
+                            } },
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)),
+                        )
+                    }
+                    JobKind.RESEARCH -> {
+                        // Split the report into paragraphs so the list can scale and scroll smoothly with the crown.
+                        job.result.orEmpty().split(Regex("\n{2,}")).filter { it.isNotBlank() }.forEach { para ->
+                            item { Text(markdown(para, accent, muted), Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 3.dp), style = MaterialTheme.typography.bodySmall) }
+                        }
+                        if (job.sources.isNotEmpty()) {
+                            header("Fontes", spec)
+                            job.sources.forEachIndexed { i, s ->
+                                action(spec, "${i + 1}. ${s.title}", Lucide.Globe, "Abrir no celular") { scope.launch { openOnPhone(ctx, s.url) } }
+                            }
                         }
                     }
                 }
             }
+            action(spec, if (confirmDelete) "Toque de novo para apagar" else "Apagar", Lucide.Trash, danger = confirmDelete) {
+                if (!confirmDelete) confirmDelete = true
+                else { JobWorker.cancel(ctx, job.id); AiApp.instance.store.deleteJob(job.id); nav.popBackStack() }
+            }
         }
-        action(spec, if (confirmDelete) "Toque de novo para apagar" else "Apagar", Lucide.Trash, danger = confirmDelete) {
-            if (!confirmDelete) confirmDelete = true
-            else { JobWorker.cancel(ctx, job.id); AiApp.instance.store.deleteJob(job.id); nav.popBackStack() }
+        if (fullImage && job.kind == JobKind.IMAGE) {
+            val fullBmp = remember(job.result) { runCatching { BitmapFactory.decodeFile(job.result) }.getOrNull() }
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).clickable { fullImage = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (fullBmp != null) {
+                    Image(fullBmp.asImageBitmap(), contentDescription = job.prompt, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
+            }
         }
     }
 }

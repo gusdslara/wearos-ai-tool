@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
@@ -106,6 +111,21 @@ fun LiveScreen(nav: NavController, p: Provider) {
     val lines by c.lines.collectAsState()
     val error by c.error.collectAsState()
     val muted by c.muted.collectAsState()
+    val haptics = LocalHapticFeedback.current
+    var elapsedSec by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(state) {
+        if (state == LiveState.LISTENING && elapsedSec == 0) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+    LaunchedEffect(state == LiveState.LISTENING || state == LiveState.SPEAKING || state == LiveState.THINKING) {
+        while (state == LiveState.LISTENING || state == LiveState.SPEAKING || state == LiveState.THINKING) {
+            kotlinx.coroutines.delay(1000)
+            elapsedSec++
+        }
+    }
+    val timer = "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60)
 
     val pulse = rememberInfiniteTransition(label = "pulse")
     val breathe by pulse.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "breathe")
@@ -116,20 +136,24 @@ fun LiveScreen(nav: NavController, p: Provider) {
     }
     val accent = MaterialTheme.colorScheme.primary
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val hPad = (maxWidth * 0.12f).coerceIn(18.dp, 30.dp)
+        val vPad = (maxHeight * 0.09f).coerceIn(14.dp, 24.dp)
+        val orbOuter = (minOf(maxWidth, maxHeight) * 0.37f).coerceIn(64.dp, 84.dp)
+        val orbInner = orbOuter * 0.68f
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp),
+            Modifier.fillMaxSize().padding(horizontal = hPad, vertical = vPad),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProviderLogo(p, 18.dp)
+                ProviderLogo(p, 16.dp)
                 Text(
                     "  " + when (state) {
                         LiveState.CONNECTING -> "Conectando…"
-                        LiveState.LISTENING -> if (muted) "Microfone mudo" else "Ouvindo"
-                        LiveState.THINKING -> "Pensando…"
-                        LiveState.SPEAKING -> "${p.label} falando"
+                        LiveState.LISTENING -> if (muted) "Mudo · $timer" else "Ouvindo · $timer"
+                        LiveState.THINKING -> "Pensando · $timer"
+                        LiveState.SPEAKING -> "Falando · $timer"
                         LiveState.ERROR -> "Erro"
                         LiveState.ENDED -> "Encerrada"
                     },
@@ -138,15 +162,15 @@ fun LiveScreen(nav: NavController, p: Provider) {
                 )
             }
 
-            Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(80.dp).scale(orbScale).clip(CircleShape).background(accent.copy(alpha = 0.18f)))
-                Box(Modifier.size(54.dp).scale(if (state == LiveState.SPEAKING) breathe else 1f).clip(CircleShape)
+            Box(Modifier.size(orbOuter), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(orbOuter).scale(orbScale).clip(CircleShape).background(accent.copy(alpha = 0.18f)))
+                Box(Modifier.size(orbInner).scale(if (state == LiveState.SPEAKING) breathe else 1f).clip(CircleShape)
                     .background(if (state == LiveState.ERROR) MaterialTheme.colorScheme.error else accent))
             }
 
             val caption = error?.takeIf { state == LiveState.ERROR }
                 ?: lines.lastOrNull()?.let { (if (it.fromUser) "Você: " else "") + it.text }
-                ?: "Fale quando quiser. Use fones Bluetooth para áudio melhor."
+                ?: "Fale quando quiser. Fones Bluetooth dão áudio melhor."
             Text(
                 caption, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
@@ -155,11 +179,17 @@ fun LiveScreen(nav: NavController, p: Provider) {
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalIconButton(onClick = { c.muted.value = !muted }) {
+                FilledTonalIconButton(onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    c.muted.value = !muted
+                }) {
                     Icon(if (muted) Lucide.X else Lucide.Mic, if (muted) "Ativar microfone" else "Silenciar microfone")
                 }
                 FilledIconButton(
-                    onClick = { c.end(); nav.popBackStack() },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        c.end(); nav.popBackStack()
+                    },
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
                 ) { Icon(Lucide.Phone, "Encerrar chamada") }
             }

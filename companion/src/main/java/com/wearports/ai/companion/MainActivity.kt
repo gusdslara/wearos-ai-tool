@@ -81,16 +81,22 @@ private object Contract {
     const val PATH_ACK = "/wearai/ack"
 }
 
-private data class Prov(val id: String, val label: String, val icon: Int, val hint: String, val console: String, val note: String)
+private data class Prov(val id: String, val label: String, val icon: Int, val hint: String, val prefix: String, val console: String, val note: String)
 
 private val providers = listOf(
-    Prov("gemini", "Gemini", R.drawable.ic_gemini, "AIza…", "https://aistudio.google.com/apikey",
+    Prov("gemini", "Gemini", R.drawable.ic_gemini, "AIza…", "AIza", "https://aistudio.google.com/apikey",
         "Google AI Studio > Get API key. Tem cota gratuita."),
-    Prov("openai", "ChatGPT", R.drawable.ic_chatgpt, "sk-…", "https://platform.openai.com/api-keys",
+    Prov("openai", "ChatGPT", R.drawable.ic_chatgpt, "sk-…", "sk-", "https://platform.openai.com/api-keys",
         "OpenAI Platform > API keys. Precisa de créditos (é separado do ChatGPT Plus)."),
-    Prov("perplexity", "Perplexity", R.drawable.ic_perplexity, "pplx-…", "https://www.perplexity.ai/account/api/keys",
+    Prov("perplexity", "Perplexity", R.drawable.ic_perplexity, "pplx-…", "pplx-", "https://www.perplexity.ai/account/api/keys",
         "Perplexity > API. Precisa de créditos (é separado do Pro)."),
 )
+
+private fun detectProviderForKey(text: String): Prov? {
+    val clean = text.trim()
+    if (clean.length < 20) return null
+    return providers.firstOrNull { clean.startsWith(it.prefix) }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,6 +132,25 @@ private fun SetupScreen(demo: Boolean = false) {
     var status by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var demoWatch by remember { mutableStateOf<String?>(null) }
+    var detectedClip by remember { mutableStateOf<Pair<Prov, String>?>(null) }
+
+    fun scanClipboard() {
+        runCatching {
+            val clip = ctx.getSystemService(ClipboardManager::class.java)?.primaryClip
+            val text = clip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim().orEmpty()
+            val match = detectProviderForKey(text)
+            detectedClip = if (match != null && values[match.id] != text) match to text else null
+        }
+    }
+
+    DisposableEffect(ctx) {
+        val lifecycle = (ctx as? ComponentActivity)?.lifecycle
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) scanClipboard()
+        }
+        lifecycle?.addObserver(obs)
+        onDispose { lifecycle?.removeObserver(obs) }
+    }
 
     val messages = remember { Wearable.getMessageClient(ctx) }
     DisposableEffect(Unit) {
@@ -212,7 +237,30 @@ private fun SetupScreen(demo: Boolean = false) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            detectedClip?.let { (prov, keyText) ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(painterResource(prov.icon), null, Modifier.size(22.dp))
+                        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                            Text("Chave de ${prov.label} copiada", style = MaterialTheme.typography.titleSmall)
+                            Text("Toque para preencher automaticamente.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(onClick = { values[prov.id] = keyText; detectedClip = null }) { Text("Colar") }
+                    }
+                }
+            }
+
             providers.forEach { p ->
+                val cur = values[p.id].orEmpty()
+                val formatWarning = when {
+                    cur.isEmpty() -> null
+                    cur.length < 16 -> "Chave curta demais."
+                    !cur.startsWith(p.prefix) -> "Formato esperado começa com ${p.prefix}"
+                    else -> null
+                }
                 Card {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -225,11 +273,13 @@ private fun SetupScreen(demo: Boolean = false) {
                         }
                         Text(p.note, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(
-                            value = values[p.id].orEmpty(),
+                            value = cur,
                             onValueChange = { values[p.id] = it.trim() },
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             label = { Text("Chave ${p.label}") },
                             placeholder = { Text(p.hint) },
+                            isError = formatWarning != null,
+                            supportingText = formatWarning?.let { w -> { Text(w) } },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                             visualTransformation = if (visible[p.id] == true) VisualTransformation.None else PasswordVisualTransformation(),

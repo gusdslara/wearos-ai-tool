@@ -21,8 +21,8 @@ android {
         applicationId = "com.wearports.ai"
         minSdk = 30
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.1.2"
+        versionCode = 6
+        versionName = "2.2.0"
     }
 
     signingConfigs {
@@ -67,6 +67,11 @@ dependencies {
     implementation(libs.play.services.wearable)
     implementation(libs.wear.remote.interactions)
     implementation(libs.wear.input)
+    implementation(libs.wear.complications.ktx)
+    implementation(libs.wear.tiles)
+    implementation(libs.wear.protolayout)
+    implementation(libs.wear.protolayout.material)
+    implementation(libs.concurrent.futures)
     implementation(libs.work.runtime)
     implementation(libs.zxing.core)
     implementation(libs.lucide)
